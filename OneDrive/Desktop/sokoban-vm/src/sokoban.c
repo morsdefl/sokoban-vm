@@ -1,7 +1,22 @@
 #include "sokoban.h"
-#include <stdio.h>
+#include "vm.h"
 #include <ctype.h>
+#include <stdio.h>
 #include <string.h>
+
+static const VmInst LOGIC_PROGRAM[] = {
+    { VM_STEP_DIR,  0, -1 }, /* вверх */
+    { VM_STEP_DIR,  0,  1 }, /* вниз */
+    { VM_STEP_DIR, -1,  0 }, /* влево */
+    { VM_STEP_DIR,  1,  0 }, /* вправо */
+    { VM_CHECK_WIN, 0,  0 }, /* проверить победу */
+    { VM_HALT,      0,  0 }
+};
+
+static const VmInst WIN_PROGRAM[] = {
+    { VM_CHECK_WIN, 0,  0 },
+    { VM_HALT,      0,  0 }
+};
 
 /* Классический тестовый уровень (стена #, цель ., ящик $, ящик на цели *, игрок @, игрок на цели +) */
 static const char *LEVEL_1[] = {
@@ -14,14 +29,6 @@ static const char *LEVEL_1[] = {
     NULL
 };
 
-static int is_goal_cell(char c) {
-    return (c == '.' || c == '*' || c == '+');
-}
-
-static int is_box_cell(char c) {
-    return (c == '$' || c == '*');
-}
-
 void game_init(GameState *g) {
     int y = 0;
     g->width = 0;
@@ -32,8 +39,13 @@ void game_init(GameState *g) {
 
     while (LEVEL_1[y] != NULL && y < MAX_H) {
         int len = (int)strlen(LEVEL_1[y]);
-        if (len > g->width) g->width = len;
-        for (int x = 0; x < len && x < MAX_W; x++) {
+        if (len > MAX_W) {
+            len = MAX_W;
+        }
+        if (len > g->width) {
+            g->width = len;
+        }
+        for (int x = 0; x < len; x++) {
             char c = LEVEL_1[y][x];
             g->grid[y][x] = c;
             if (c == '@' || c == '+') {
@@ -48,14 +60,11 @@ void game_init(GameState *g) {
 }
 
 int game_is_won(const GameState *g) {
-    for (int y = 0; y < g->height; y++) {
-        for (int x = 0; x < g->width; x++) {
-            if (g->grid[y][x] == '$') {
-                return 0; /* Есть ящик не на цели */
-            }
-        }
-    }
-    return 1;
+    /* Делаем локальную копию, так как vm_run принимает неконстантный указатель */
+    GameState copy = *g;
+    VmContext vm = { 0, -1, 0 };
+    vm_run(&copy, &vm, WIN_PROGRAM, sizeof(WIN_PROGRAM) / sizeof(WIN_PROGRAM[0]));
+    return vm.won;
 }
 
 void game_render(const GameState *g, const PlatformIO *io) {
@@ -68,52 +77,10 @@ void game_render(const GameState *g, const PlatformIO *io) {
     io->print(buf);
 }
 
-static void leave_cell(GameState *g, int x, int y) {
-    g->grid[y][x] = is_goal_cell(g->grid[y][x]) ? '.' : ' ';
-}
-
-static void enter_player(GameState *g, int x, int y) {
-    g->grid[y][x] = is_goal_cell(g->grid[y][x]) ? '+' : '@';
-    g->player_x = x;
-    g->player_y = y;
-}
-
-static void enter_box(GameState *g, int x, int y) {
-    g->grid[y][x] = is_goal_cell(g->grid[y][x]) ? '*' : '$';
-}
-
 int game_step(GameState *g, char cmd) {
-    int dx = 0, dy = 0;
-    cmd = (char)toupper((unsigned char)cmd);
-
-    if (cmd == 'W' || cmd == 'U') dy = -1;
-    else if (cmd == 'S' || cmd == 'D') dy = 1;
-    else if (cmd == 'A' || cmd == 'L') dx = -1;
-    else if (cmd == 'R') dx = 1;
-    else return -1;
-
-    int nx = g->player_x + dx;
-    int ny = g->player_y + dy;
-    if (ny < 0 || ny >= g->height || nx < 0 || nx >= g->width) return 0;
-
-    char target = g->grid[ny][nx];
-    if (target == '#') return 0;
-
-    if (is_box_cell(target)) {
-        int bx = nx + dx;
-        int by = ny + dy;
-        if (by < 0 || by >= g->height || bx < 0 || bx >= g->width) return 0;
-        char beyond = g->grid[by][bx];
-        if (beyond == '#' || is_box_cell(beyond)) return 0;
-
-        enter_box(g, bx, by);
-        g->pushes++;
-    }
-
-    leave_cell(g, g->player_x, g->player_y);
-    enter_player(g, nx, ny);
-    g->moves++;
-    return 1;
+    VmContext vm = { cmd, -1, 0 };
+    vm_run(g, &vm, LOGIC_PROGRAM, sizeof(LOGIC_PROGRAM) / sizeof(LOGIC_PROGRAM[0]));
+    return vm.last_status;
 }
 
 void game_run(GameState *g, const PlatformIO *io) {
@@ -130,7 +97,9 @@ void game_run(GameState *g, const PlatformIO *io) {
         if (!io->read_line(line, sizeof(line))) {
             break;
         }
-        if (line[0] == '\0' || line[0] == '\n') continue;
+        if (line[0] == '\0' || line[0] == '\n') {
+            continue;
+        }
 
         char cmd = (char)toupper((unsigned char)line[0]);
         if (cmd == 'Q') {
@@ -142,6 +111,7 @@ void game_run(GameState *g, const PlatformIO *io) {
             io->print("RESTARTED\n");
             continue;
         }
+
         int res = game_step(g, cmd);
         if (res == -1) {
             io->print("UNKNOWN COMMAND\n");

@@ -11,15 +11,16 @@ Moves: 0 | Pushes: 0
 > #######
 # . # #
 #  $  #
-# . $ #
-#  @  #
+# . @$#
+#     #
 #######
-Moves: 1 | Pushes: 0
-> #######
+Moves: 1 | Pushes: 1
+> BLOCKED
+#######
 # . # #
 #  $  #
-# . $ #
-#   @ #
+# . @$#
+#     #
 #######
-Moves: 2 | Pushes: 0
+Moves: 1 | Pushes: 1
 > QUIT

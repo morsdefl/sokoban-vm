@@ -1,6 +1,24 @@
+# Скомпилированные бинарники и образы
 sokoban
 sokoban.exe
+sokoban_gui.exe
 sokoban.img
+
+# Web / Emscripten
 sokoban.html
 sokoban.js
 sokoban.wasm
+
+# Тестовые бинарники и дампы
+tests/test_sokoban
+tests/test_sokoban.exe
+core
+*.o
+*.obj
+*.dSYM/
+
+# Временные файлы редакторов и ОС
+.DS_Store
+Thumbs.db
+*.swp
+*~
