@@ -1,0 +1,26 @@
+SOKOBAN
+Commands: U/D/L/R (or W/A/S), X - restart, Q - quit
+
+#######
+# . # #
+#  $  #
+# .@$ #
+#     #
+#######
+Moves: 0 | Pushes: 0
+> #######
+# . # #
+#  $  #
+# . @$#
+#     #
+#######
+Moves: 1 | Pushes: 1
+> BLOCKED
+#######
+# . # #
+#  $  #
+# . @$#
+#     #
+#######
+Moves: 1 | Pushes: 1
+> QUIT
